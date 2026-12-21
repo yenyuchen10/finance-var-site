@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股債組合風險值與通膨壓力測試</title>
+<meta name="description" content="輸入股債配置，計算組合標準差、單日 VaR、CVaR、分散效益與通膨下的實質購買力。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">金融數據分析與 Excel 運用 · 期末專題</p>
+    <h1>股債組合風險值與通膨壓力測試</h1>
+    <p class="lead">一筆錢放多少在股票、多少在債券？一天最多可能賠多少？放十年之後，扣掉通膨還剩多少購買力？調整下方的參數，5 個核心計算與圖表會立刻更新。</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1. 輸入 -->
+  <section id="inputs" class="panel">
+    <div class="panel-head">
+      <h2>① 輸入參數</h2>
+      <div class="tabs" role="tablist" aria-label="情境">
+        <button class="tab" data-s="0" role="tab">情境 1 保守</button>
+        <button class="tab" data-s="1" role="tab">情境 2 平衡</button>
+        <button class="tab" data-s="2" role="tab">情境 3 危機</button>
+      </div>
+    </div>
+    <p class="hint">三個情境與 Excel「驗算」工作表的 B、C、D 欄完全相同。改動任何欄位即變成自訂情境。</p>
+    <form id="form" class="grid" autocomplete="off" onsubmit="return false">
+      <label>總投資金額 ($)<input id="V" type="number" step="10000" min="1"></label>
+      <label>股票權重 (%)<input id="w" type="number" step="1" min="0" max="100"></label>
+      <label>股票年化報酬 (%)<input id="rs" type="number" step="0.1"></label>
+      <label>股票年化標準差 (%)<input id="ss" type="number" step="0.1" min="0"></label>
+      <label>債券年化報酬 (%)<input id="rb" type="number" step="0.1"></label>
+      <label>債券年化標準差 (%)<input id="sb" type="number" step="0.1" min="0"></label>
+      <label>股債相關係數 ρ<input id="rho" type="number" step="0.05" min="-1" max="1"></label>
+      <label>預期年通膨率 π (%)<input id="pi" type="number" step="0.1"></label>
+      <label>無風險利率 Rf (%)<input id="rf" type="number" step="0.1"></label>
+      <label>信賴水準<select id="cl">
+        <option value="0.90">90%</option><option value="0.95">95%</option>
+        <option value="0.975">97.5%</option><option value="0.99">99%</option>
+        <option value="0.999">99.9%</option></select></label>
+      <label>投資年數 T<input id="T" type="number" step="1" min="1" max="50"></label>
+      <label>VaR 持有天數<input id="hd" type="number" step="1" min="1" max="250"></label>
+    </form>
+    <p id="msg" class="msg" role="alert"></p>
+  </section>
+
+  <!-- 2. 核心計算 -->
+  <section id="core">
+    <h2>② 五個核心計算</h2>
+    <p class="hint">每張卡片：結果 → 公式 → 把你的數字代進去的過程。Excel 儲存格對照寫在卡片右上角。</p>
+    <div class="cards" id="cards"></div>
+    <div class="aux" id="aux"></div>
+  </section>
+
+  <!-- 3. 圖表 -->
+  <section id="charts">
+    <h2>③ 圖表</h2>
+    <div class="chart-grid">
+      <figure class="panel"><figcaption>單日損益分配與 VaR 警戒區<span>紅色區域 = 損失超過 VaR 的最糟 <b id="tailPct"></b></span></figcaption><div id="ch1" class="chart"></div></figure>
+      <figure class="panel"><figcaption>股債相關係數 ρ 對單日 VaR 的影響<span>其他參數不變，只改 ρ；圓點是目前的 ρ</span></figcaption><div id="ch2" class="chart"></div></figure>
+      <figure class="panel wide"><figcaption>通膨侵蝕：純現金、組合名目、組合實質購買力<span>橫軸為年，縱軸為金額（今天的錢）</span></figcaption><div id="ch3" class="chart"></div></figure>
+    </div>
+  </section>
+
+  <!-- 4. 三情境對照 -->
+  <section id="compare" class="panel">
+    <div class="panel-head">
+      <h2>④ 三情境對照（可直接和 Excel 驗算表比對）</h2>
+      <button id="copyBtn" class="btn" type="button">複製為表格</button>
+    </div>
+    <div class="table-wrap"><table id="cmp"></table></div>
+    <p class="hint" id="copyMsg"></p>
+  </section>
+
+  <!-- 5. 計算說明 -->
+  <section id="explain" class="panel">
+    <h2>⑤ 計算說明：這些數字怎麼來的</h2>
+    <ol class="steps">
+      <li><b>組合年化標準差 σp</b>：股票與債券不會同漲同跌，所以不是把兩個波動度直接加權平均，而是用兩資產的變異數與相關係數合成：<code>σp = √(w₁²σ₁² + w₂²σ₂² + 2w₁w₂σ₁σ₂ρ)</code>。ρ 越低，抵銷越多，σp 越小。</li>
+      <li><b>單日 VaR</b>：先把年標準差換成日標準差 <code>σp ÷ √252</code>（波動度隨時間以平方根放大，所以是開根號而不是除以 252），再乘上信賴水準對應的 Z 值（95% → 1.645，99% → 2.326）與投資金額：<code>VaR = V × Z × σp/√252</code>。意思是：在這個信賴水準下，正常的一天損失不會超過這個金額。</li>
+      <li><b>單日 CVaR（期望短缺）</b>：VaR 只告訴你門檻，沒說超過之後會怎樣。CVaR 是「真的超過 VaR 那一天，平均會賠多少」：<code>CVaR = V × φ(Z)/(1−α) × σp/√252</code>，φ 是標準常態機率密度。CVaR 一定大於 VaR。</li>
+      <li><b>分散效益</b>：假設股、債各自放一個籃子的 VaR 加總，減去合起來的組合 VaR：<code>Σ單獨 VaR − 組合 VaR</code>。省下的就是「不要把雞蛋放同一個籃子」的金額價值；ρ = 1 時為 0。</li>
+      <li><b>實質購買力</b>：名目報酬 <code>Rp = w₁R₁ + w₂R₂</code>，用費雪方程式扣通膨 <code>r = (1+Rp)/(1+π) − 1</code>，再複利 T 年 <code>V × (1+r)^T</code>。換算成「今天的錢」能買多少東西。</li>
+    </ol>
+    <h3>假設與限制（請一併看懂）</h3>
+    <ul class="limits">
+      <li>報酬服從常態分配、每日獨立，一年 252 個交易日。真實市場有「肥尾」，極端日的損失會比這裡算的更大，所以 VaR 與 CVaR 偏樂觀。</li>
+      <li>參數法 VaR 以 0 為基準，沒有加入每日預期報酬（影響極小）。權重全期固定，沒有再平衡成本與稅。</li>
+      <li>三個預設情境的報酬、波動度與通膨都是教學用的假設值，不是預測；請依自己的資產與情境修改。</li>
+      <li>本站僅為課堂作業的計算工具，不構成投資建議。</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>輔仁大學金融與國際企業學系 · 金融數據分析與 Excel 運用 期末專題。所有公式在 <code>calc.js</code>，與 Excel「驗算」工作表逐格對應；標準常態反函數以 Acklam 近似加牛頓法修正，與 Excel NORM.S.INV 吻合。</p>
+</footer>
+
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
