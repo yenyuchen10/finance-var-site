@@ -17,6 +17,23 @@
   var pct = function (x, d) { return (x * 100).toFixed(d == null ? 2 : d) + '%'; };
   var num = function (x, d) { return Number(x).toFixed(d); };
 
+  /* ---------- 滑桿：與數字欄位雙向同步 [最小, 最大, 間距]（單位與欄位相同，百分比欄位為 %） ---------- */
+  var SL = {
+    V: [100000, 10000000, 10000], w: [0, 100, 1],
+    rs: [-10, 20, .1], ss: [0, 50, .1], rb: [-5, 15, .1], sb: [0, 30, .1],
+    rho: [-1, 1, .05], pi: [-2, 15, .1], rf: [0, 10, .1], T: [1, 50, 1], hd: [1, 60, 1]
+  };
+  Object.keys(SL).forEach(function (k) {
+    var inp = $(k), r = document.createElement('input');
+    r.type = 'range'; r.className = 'slider'; r.id = k + '_sl'; r.dataset.k = k;
+    r.min = SL[k][0]; r.max = SL[k][1]; r.step = SL[k][2];
+    r.setAttribute('aria-label', inp.parentNode.firstChild.textContent.trim() + '（滑桿）');
+    inp.parentNode.appendChild(r);
+  });
+  function syncSliders() {
+    Object.keys(SL).forEach(function (k) { $(k + '_sl').value = $(k).value; });
+  }
+
   function setForm(s) {
     Object.keys(s).forEach(function (k) {
       var el = $(k); if (!el || k === 'cl') return;
@@ -25,6 +42,7 @@
     // select 需要完全相同的字串
     var clEl = $('cl');
     for (var i = 0; i < clEl.options.length; i++) if (Math.abs(+clEl.options[i].value - s.cl) < 1e-9) clEl.selectedIndex = i;
+    syncSliders();
   }
 
   function readForm() {
@@ -228,7 +246,12 @@
   [].forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.addEventListener('click', function () { var i = +b.dataset.s; setForm(SCEN[i]); markTabs(i); render(); });
   });
-  $('form').addEventListener('input', function () { markTabs(-1); render(); });
+  $('form').addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.classList.contains('slider')) $(t.dataset.k).value = t.value;      // 拖曳滑桿 → 更新數字欄
+    else if (SL[t.id]) $(t.id + '_sl').value = t.value;                      // 輸入數字 → 滑桿跟著動
+    markTabs(-1); render();
+  });
   $('copyBtn').addEventListener('click', function () {
     var done = function (ok) { $('copyMsg').textContent = ok ? '已複製，可貼到 Excel。' : '無法自動複製，請手動選取表格。'; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tableRows).then(function () { done(true); }, function () { done(false); });
